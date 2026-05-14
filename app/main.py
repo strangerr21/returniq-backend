@@ -52,9 +52,15 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# Build CORS origins: always allow local dev; add FRONTEND_URL when running in production
+_cors_origins = ["http://localhost:3000"]
+_frontend_url = os.getenv("FRONTEND_URL", "").strip()
+if _frontend_url and _frontend_url not in _cors_origins:
+    _cors_origins.append(_frontend_url)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],
+    allow_origins=_cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
