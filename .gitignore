@@ -1,0 +1,41 @@
+# virtual environment
+venv
+.env
+
+# python cache
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+
+# pytest
+.pytest_cache
+
+# mypy
+.mypy_cache
+
+# logs
+*.log
+
+# sqlite
+*.sqlite3
+*.db
+
+# IDE
+.vscode
+.idea
+
+# mac/windows
+.DS_Store
+Thumbs.db
+
+# build
+dist
+build
+
+# coverage
+.coverage
+htmlcov
+
+# uvicorn
+uvicorn.log
