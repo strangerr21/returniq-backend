@@ -356,7 +356,8 @@ def parse_csv(content: str) -> tuple[list[ReviewInput], dict, DataAvailability]:
             alias_hints.append(f"{t} (accepted: {aliases})")
         raise ValueError(
             f"Missing required column{'s' if len(missing) > 1 else ''}: "
-            f"{", ".join(sorted(missing))}. "
+            # f"{", ".join(sorted(missing))}. "
+            f'{", ".join(sorted(missing))}. '
             f"Your file has columns: {', '.join(fieldnames)}. "
             f"Accepted aliases: {'; '.join(alias_hints)}. "
             f"Download the sample template for the correct format."
