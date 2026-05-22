@@ -295,8 +295,28 @@ async def analyze_batch(
     return results[: len(reviews)]
 
 
-async def analyze_reviews(reviews: list[ReviewInput]) -> list[ReviewAnalysis]:
-    """Analyze all reviews with concurrent batching for performance."""
+async def analyze_reviews(
+    reviews: list[ReviewInput],
+    provider: str | None = None,
+    model: str | None = None,
+) -> list[ReviewAnalysis]:
+    """Analyze all reviews with concurrent batching for performance.
+
+    Args:
+        reviews: List of reviews to analyze.
+        provider: Optional provider ID (e.g. "hf", "bedrock"). Defaults to HuggingFace.
+        model: Optional model ID. Defaults to Phi-4 Mini Instruct.
+
+    If provider/model are specified, delegates to the provider registry.
+    Otherwise, uses the original HuggingFace path for full backward compatibility.
+    """
+    # ── Provider-routed path ─────────────────────────────────────────────────
+    if provider or model:
+        from app.services.providers import get_provider as _get_provider
+        ai_provider = _get_provider(provider, model)
+        return await _analyze_with_provider(ai_provider, reviews)
+
+    # ── Original HuggingFace path (unchanged, backward compatible) ───────────
     async with httpx.AsyncClient() as http_client:
         client = get_client(http_client)
         semaphore = asyncio.Semaphore(MAX_CONCURRENT_BATCHES)
@@ -338,6 +358,62 @@ async def analyze_reviews(reviews: list[ReviewInput]) -> list[ReviewAnalysis]:
 
     total = len(results)
     logger.info("===== FINAL ANALYSIS STATS =====")
+    logger.info(f"SUCCESS: {success_count}")
+    logger.info(f"FALLBACK: {fallback_count}")
+    logger.info(f"FAILED: {failed_count}")
+    logger.info(
+        f"Analysis complete: {total} total — "
+        f"{round(success_count / total * 100, 1) if total > 0 else 0}% success rate"
+    )
+
+    return results
+
+
+async def _analyze_with_provider(
+    provider, reviews: list[ReviewInput]
+) -> list[ReviewAnalysis]:
+    """Route analysis through a provider instance with batching."""
+    from app.services.providers.base import BaseProvider
+
+    BATCH_SIZE_PROVIDER = 5
+    MAX_CONCURRENT = 3
+    semaphore = asyncio.Semaphore(MAX_CONCURRENT)
+
+    async def process_batch(batch: list[ReviewInput]) -> list[ReviewAnalysis]:
+        async with semaphore:
+            try:
+                return await provider.analyze_batch(batch)
+            except Exception as e:
+                logger.warning(f"[{provider.provider_id}] Batch failed, falling back to individual: {e}")
+                results = []
+                for review in batch:
+                    try:
+                        result = await provider.analyze_single(review)
+                        results.append(result)
+                    except Exception:
+                        results.append(_failed_analysis())
+                return results
+
+    batches = [reviews[i:i + BATCH_SIZE_PROVIDER] for i in range(0, len(reviews), BATCH_SIZE_PROVIDER)]
+    batch_results = await asyncio.gather(*[process_batch(b) for b in batches])
+
+    results: list[ReviewAnalysis] = []
+    success_count = 0
+    fallback_count = 0
+    failed_count = 0
+
+    for batch_result in batch_results:
+        for r in batch_result:
+            results.append(r)
+            if r.analysis_status == AnalysisStatusEnum.success:
+                success_count += 1
+            elif r.analysis_status == AnalysisStatusEnum.fallback:
+                fallback_count += 1
+            else:
+                failed_count += 1
+
+    total = len(results)
+    logger.info(f"===== [{provider.provider_id}] FINAL ANALYSIS STATS =====")
     logger.info(f"SUCCESS: {success_count}")
     logger.info(f"FALLBACK: {fallback_count}")
     logger.info(f"FAILED: {failed_count}")

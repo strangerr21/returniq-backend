@@ -1,6 +1,7 @@
 # virtual environment
 venv
 .env
+.env.example
 
 # python cache
 __pycache__

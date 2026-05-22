@@ -3,7 +3,7 @@ import time
 import traceback
 import uuid
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -13,6 +13,7 @@ from app.services.csv_parser import parse_csv_bytes, parse_excel_bytes
 from app.services.insights_engine import generate_insights
 from app.services.clustering import cluster_issues
 from app.services.root_cause import analyze_root_causes
+from app.services.providers import get_available_models
 from app.services.persistence import (
     get_historical_trends,
     get_upload_dashboard,
@@ -34,6 +35,8 @@ MAX_REVIEWS = 1000
 @router.post("/analyze", response_model=DashboardResponse)
 async def analyze_csv(
     file: UploadFile = File(...),
+    provider: str | None = Form(default=None),
+    model: str | None = Form(default=None),
     db: AsyncSession = Depends(get_db),
 ):
     """Upload a CSV or Excel file of product reviews and get AI-powered analysis."""
@@ -82,8 +85,8 @@ async def analyze_csv(
             detail=f"Maximum {MAX_REVIEWS} reviews per upload. Your file contains {len(reviews)} reviews. Please split your file.",
         )
 
-    logger.info(f"Processing {len(reviews)} reviews from '{file.filename}'")
-    analyses = await analyze_reviews(reviews)
+    logger.info(f"Processing {len(reviews)} reviews from '{file.filename}' [provider={provider or 'default'}, model={model or 'default'}]")
+    analyses = await analyze_reviews(reviews, provider=provider, model=model)
     dashboard = generate_insights(reviews, analyses, data_availability)
 
     # ── Semantic clustering + root cause analysis ────────────────────────
@@ -129,6 +132,13 @@ async def analyze_csv(
         f"reviews={len(reviews)} time={processing_time_ms}ms"
     )
     return dashboard
+
+
+@router.get("/models")
+async def list_models():
+    """Return list of available AI models/providers based on current configuration."""
+    models = get_available_models()
+    return {"models": models}
 
 
 @router.get("/uploads")
