@@ -40,3 +40,5 @@ htmlcov
 
 # uvicorn
 uvicorn.log
+
+backend/scripts/

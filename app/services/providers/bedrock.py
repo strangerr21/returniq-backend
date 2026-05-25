@@ -129,7 +129,7 @@ class BedrockProvider(BaseProvider):
 
     provider_id = "bedrock"
     model_id = BEDROCK_MODEL
-    display_name = BEDROCK_DISPLAY_NAME
+    display_name = "AWS / Amazon Nova Lite"
     description = "Balanced model with strong reasoning capabilities"
 
     @classmethod

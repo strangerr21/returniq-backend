@@ -1,4 +1,5 @@
 fastapi==0.115.6
+gunicorn[standard]>=23.0.0
 uvicorn[standard]==0.34.0
 sqlalchemy[asyncio]==2.0.36
 asyncpg==0.30.0
@@ -10,4 +11,3 @@ openpyxl==3.1.5
 truststore>=0.10.0
 httpx>=0.27.0
 boto3>=1.35.0
-eventlet==0.40.3

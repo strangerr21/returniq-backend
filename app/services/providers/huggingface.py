@@ -116,7 +116,7 @@ class HuggingFaceProvider(BaseProvider):
 
     provider_id = "hf"
     model_id = HF_MODEL
-    display_name = "Phi-4 Mini Instruct"
+    display_name = "Microsoft / Phi-4 Mini Instruct"
     description = "Fast, lightweight model for review classification"
 
     @classmethod
